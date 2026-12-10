@@ -580,10 +580,28 @@ function frame(now){
    CAPTURE
    ============================================================= */
 function zoomLens(z){return z<.75?'13 mm ƒ/2.2':z<1.5?'24 mm ƒ/1.78':z<3.5?'48 mm ƒ/1.78':'120 mm ƒ/2.8'}
+function rotateCover(c,deg){const a=deg*Math.PI/180,w=c.width,h=c.height,k=Math.cos(Math.abs(a))+Math.sin(Math.abs(a))*Math.max(w/h,h/w),o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d');x.imageSmoothingQuality='high';x.translate(w/2,h/2);x.rotate(a);x.scale(k,k);x.drawImage(c,-w/2,-h/2);return o}
+function autoEnhance(c){
+  const w=128,h=Math.max(8,Math.round(w*c.height/c.width)),t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.drawImage(c,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,n=w*h,hist=new Uint32Array(256);let R=0,G_=0,B_=0,sat=0;
+  for(let i=0;i<n;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];R+=r;G_+=g;B_+=b;hist[(.299*r+.587*g+.114*b)|0]++;sat+=(Math.max(r,g,b)-Math.min(r,g,b))/255}
+  const pct=q=>{let a=0;for(let i=0;i<256;i++){a+=hist[i];if(a>=q*n)return i/255}return 1};
+  const p2=pct(.02),p10=pct(.1),med=pct(.5),p95=pct(.95),p98=pct(.98);R/=n;G_/=n;B_/=n;sat/=n;const avg=(R+G_+B_)/3||1,P={},notes=[];
+  const ev=clamp(Math.log2(.42/Math.max(.03,med))*.7,-1,1);if(Math.abs(ev)>.12){P.exposure=+ev.toFixed(2);notes.push((ev>0?'+':'')+ev.toFixed(1)+' EV')}
+  const range=p98-p2;if(range<.75){P.contrast=+clamp((.85-range)*.7,0,.3).toFixed(2);notes.push('more contrast')}else P.contrast=.04;
+  if(p10<.12){P.shadows=.3;notes.push('lifted shadows')}
+  if(p95>.93){P.highlights=-.3;notes.push('recovered highlights')}
+  const tt=clamp((B_-R)/avg*.4,-.15,.15);if(Math.abs(tt)>.03){P.temperature=+tt.toFixed(2);notes.push('white balance')}
+  P.tint=+clamp((G_-(R+B_)/2)/avg*.5,-.1,.1).toFixed(2);P.saturation=sat<.15?.15:.06;
+  return{P,notes}}
 function capture(){
-  const v=vp(),long=Math.max(v.w,v.h),sc=1280/long,c=document.createElement('canvas');c.width=Math.round(v.w*sc);c.height=Math.round(v.h*sc);
-  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(scene.canvas,v.x,v.y,v.w,v.h,0,0,c.width,c.height);
-  return{canvas:c,meta:{raw:cam.raw,lens:zoomLens(zl(cam.z)),shutter:shutLabel(cam.man.sh),iso:cam.man.iso,date:new Date().toISOString(),ev:expEV()}}
+  const v=vp();let src=scene.canvas,sx=v.x,sy=v.y,sw=v.w,sh=v.h,flip=false;
+  if(LIVE.on&&LIVE.video.videoWidth){const vw=LIVE.video.videoWidth,r=vw/scene.w;src=LIVE.video;sx*=r;sy*=r;sw*=r;sh*=r;flip=LIVE.facing==='user';if(flip)sx=vw-sx-sw}
+  const long=Math.max(sw,sh),sc=Math.min(1600,long)/long;let c=document.createElement('canvas');c.width=Math.round(sw*sc);c.height=Math.round(sh*sc);
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';if(flip){x.save();x.translate(c.width,0);x.scale(-1,1)}x.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);if(flip)x.restore();
+  const notes=[];
+  if(LIVE.on){const tl=liveAnalyse(grayTiny(c,200)).tilt;if(tl!==null&&Math.abs(tl)>.8&&Math.abs(tl)<8){c=rotateCover(c,-tl);notes.push('straightened '+Math.abs(tl).toFixed(1)+'°')}}
+  return{canvas:c,meta:{raw:cam.raw,lens:zoomLens(zl(cam.z)),shutter:shutLabel(cam.man.sh),iso:cam.man.iso,date:new Date().toISOString(),ev:expEV(),label:(G.target&&G.label)||'',notes}}
 }
 function doShoot(){
   if(G.developing)return;
@@ -604,6 +622,7 @@ $('#thumb').onclick=()=>openLibrary();
    ============================================================= */
 const P0={exposure:0,contrast:0,highlights:0,shadows:0,whites:0,blacks:0,fade:0,temperature:0,tint:0,saturation:0,shHue:210,shAmt:0,hiHue:40,hiAmt:0,grain:0,halation:0,glow:0,leak:0,scratches:0,dust:0,vignette:0};
 const LOOKS=[
+ {n:'Auto',p:{}},
  {n:'Clean',p:{contrast:.06,saturation:.06}},
  {n:'Archive',p:{temperature:.28,fade:.35,contrast:-.04,saturation:-.1,shHue:30,shAmt:.25,grain:.3,vignette:.15}},
  {n:'Harbor',p:{temperature:-.22,tint:-.05,contrast:.16,saturation:-.14,shHue:200,shAmt:.4,hiHue:45,hiAmt:.2,grain:.15}},
@@ -755,8 +774,8 @@ prev.addEventListener('pointerdown',()=>{E.compare=true;schedule()});
 
 function openEditor(srcCanvas,meta,entry){
   E.meta=meta;E.id=entry?entry.id:null;E.st=makeState(srcCanvas);E.srcCanvas=srcCanvas;E.seed=entry?entry.seed||3:3;E.overlays=makeOverlays(E.st.w,E.st.h);
-  if(entry){E.P={...P0,...entry.P};E.look=entry.look;E.lookDirty=entry.ld;E.frame=entry.frame;E.stamp=entry.stamp}
-  else{E.P={...P0,...LOOKS[0].p,exposure:clamp(meta.ev||0,-2,2)};E.look='Clean';E.lookDirty=!!meta.ev;E.frame='Plain';E.stamp=false}
+  if(entry){LOOKS[0].p=entry.autoP||{};E.P={...P0,...entry.P};E.look=entry.look;E.lookDirty=entry.ld;E.frame=entry.frame;E.stamp=entry.stamp}
+  else{const au=autoEnhance(srcCanvas);LOOKS[0].p={...au.P};E.P={...P0,...au.P,exposure:clamp((au.P.exposure||0)+(meta.ev||0),-2,2)};E.look='Auto';E.lookDirty=!!meta.ev;E.frame='Plain';E.stamp=false;E.autoNotes=[...(meta.notes||[]),...au.notes];setTimeout(()=>toast((meta.label?meta.label[0].toUpperCase()+meta.label.slice(1)+' · ':'')+'Auto-adjusted'+(E.autoNotes.length?': '+E.autoNotes.join(', '):'')),500)}
   E.tab='Looks';E.hist=[];E.hi=-1;E.compare=false;
   // look thumbnails
   const t=document.createElement('canvas'),tw=74*2,th=96*2;t.width=tw;t.height=th;const tx=t.getContext('2d');
@@ -779,7 +798,7 @@ function removeEntry(id){LIB=LIB.filter(e=>e.id!==id);persist();updateThumb()}
 function updateThumb(){const i=$('#thumbImg');if(LIB[0]){i.src=LIB[0].final}else{i.src=scene?scene.canvas.toDataURL('image/jpeg',.3):''}}
 $('#saveBtn').onclick=()=>{
   const fin=edC.toDataURL('image/jpeg',.9),src=E.srcCanvas.toDataURL('image/jpeg',.92);
-  const e={id:E.id||('p'+Date.now()),final:fin,src,meta:E.meta,P:E.P,look:E.look,ld:E.lookDirty,frame:E.frame,stamp:E.stamp,seed:E.seed,date:E.meta.date};
+  const e={id:E.id||('p'+Date.now()),final:fin,src,meta:E.meta,P:E.P,look:E.look,ld:E.lookDirty,frame:E.frame,stamp:E.stamp,seed:E.seed,autoP:LOOKS[0].p,date:E.meta.date};
   LIB=LIB.filter(x=>x.id!==e.id);LIB.unshift(e);persist();updateThumb();toast('Saved to your library');openLibrary();
 };
 function openLibrary(){
@@ -834,7 +853,7 @@ function pumpLive(){
   const x=c.getContext('2d');if(LIVE.facing==='user'){x.save();x.translate(w,0);x.scale(-1,1);x.drawImage(v,0,0,w,h);x.restore()}else x.drawImage(v,0,0,w,h);
 }
 const MT=document.createElement('canvas');
-function grayTiny(){const w=80,h=Math.max(8,Math.round(w*scene.h/scene.w));MT.width=w;MT.height=h;const x=MT.getContext('2d',{willReadFrequently:true});x.drawImage(scene.canvas,0,0,w,h);const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];return{g,w,h}}
+function grayTiny(cv=scene.canvas,w=80){const h=Math.max(8,Math.round(w*cv.height/cv.width));MT.width=w;MT.height=h;const x=MT.getContext('2d',{willReadFrequently:true});x.drawImage(cv,0,0,w,h);const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];return{g,w,h}}
 function estShift(a,b){const R=5,m=R+1;let best=1e18,bx=0,by=0;
   for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){let s=0,n=0;for(let y=m;y<a.h-m;y+=2)for(let x=m;x<a.w-m;x+=2){s+=Math.abs(b.g[(y+dy)*b.w+x+dx]-a.g[y*a.w+x]);n++}s/=n;if(s<best){best=s;bx=dx;by=dy}}
   return{dx:bx,dy:by,err:best}}
@@ -844,7 +863,7 @@ function liveAnalyse(t){
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const gx=g[y*w+x+1]-g[y*w+x-1],gy=g[(y+1)*w+x]-g[(y-1)*w+x],m=Math.hypot(gx,gy);if(m<40)continue;
     let a=Math.atan2(gy,gx)*180/Math.PI+90;while(a>90)a-=180;while(a<=-90)a+=180;
     if(Math.abs(a)<12){hw+=m;hs+=m*a}else if(Math.abs(a)>78){const d=a>0?a-90:a+90;vw+=m;vs+=m*d}}
-  let tilt=null;if(Math.max(hw,vw)>400)tilt=hw>=vw?hs/hw:vs/vw;if(tilt!==null&&LIVE.facing==='user')tilt=-tilt;
+  let tilt=null;if(Math.max(hw,vw)>.085*w*h)tilt=hw>=vw?hs/hw:vs/vw;if(tilt!==null&&LIVE.facing==='user')tilt=-tilt;
   return{lum,tilt}}
 function liveWarn(){if(!LIVE.on||!LIVE.info)return'';const i=LIVE.info;
   if(i.tilt!==null&&Math.abs(i.tilt)>2.5&&Math.abs(i.tilt)<12)return i.tilt>0?'Tilt your phone right to level':'Tilt your phone left to level';
@@ -854,7 +873,7 @@ function liveTick(now){
   if(G.mode==='guide'&&G.target&&LIVE.prevG&&LIVE.prevG.w===cur.w&&LIVE.prevG.h===cur.h){
     const s=estShift(LIVE.prevG,cur);if(s.err<30&&(s.dx||s.dy)){const k=scene.w/cur.w,t=G.target;t.x=clamp(t.x+s.dx*k,-t.w*.4,scene.w-t.w*.6);t.y=clamp(t.y+s.dy*k,-t.h*.4,scene.h-t.h*.6)}}
   LIVE.prevG=cur;
-  if(now-LIVE.tA>400){LIVE.tA=now;LIVE.info=liveAnalyse(cur)}
+  if(now-LIVE.tA>400){LIVE.tA=now;LIVE.info=liveAnalyse(grayTiny(scene.canvas,160))}
   if(G.mode==='guide'&&G.target&&!G.autoZoomed&&now-LIVE.tR>600){LIVE.tR=now;const r=findShot(G.target);
     if(r&&iou(G.target,r)>.3){const t=G.target;['x','y','w'].forEach(k=>t[k]=lerp(t[k],r[k],.25));t.h=t.w/cam.ratio}}
 }
@@ -867,6 +886,7 @@ $('#gatePhoto').onclick=()=>$('#fileCam').click();
 $('#gateDemo').onclick=hideGate;
 $('#fileCam').onchange=$('#file').onchange;
 scene=buildDemoScene();resetCam();layoutVF();applyExposure();
+if(LIVE.can){gateMsg('Opening camera…');openLive('environment')}
 $('#scanBtn').innerHTML=IC.spark;buildPills();updateThumb();
 requestAnimationFrame(frame);
 window.__fc={cam,G,get scene(){return scene},findShot,vp};
