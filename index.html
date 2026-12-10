@@ -197,7 +197,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
   <div id="grid"></div>
 </section>
 <section id="detail" class="view hidden">
-  <div class="lhead"><button class="ib" id="dBack" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ctr" id="dTitle"></span><span style="display:flex"><button class="ib" id="dCopy" aria-label="Copy image"><svg class="ic" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></svg></button><button class="ib" id="dDel" aria-label="Delete"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button></span></div>
+  <div class="lhead"><button class="ib" id="dBack" aria-label="Back"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="ctr" id="dTitle"></span><span style="display:flex"><button class="ib" id="dDown" aria-label="Download"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg></button><button class="ib" id="dCopy" aria-label="Copy image"><svg class="ic" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></svg></button><button class="ib" id="dDel" aria-label="Delete"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg></button></span></div>
   <div id="dimg"><img id="dImg" alt="Saved photo"></div>
   <div class="dbar"><button class="sm" id="dIg"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.8" cy="7.2" r=".6"/></svg>Instagram</button><button class="btn w" id="dEdit"><svg class="ic" viewBox="0 0 24 24" style="stroke:#111;width:18px;height:18px"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Edit</button><button class="sm" id="dShare"><svg class="ic" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M6 12v7a1 1 0 001 1h10a1 1 0 001-1v-7"/></svg>Share</button></div>
 </section>
@@ -608,7 +608,7 @@ function autoEnhance(c){
 function capture(){
   const v=vp();let src=scene.canvas,sx=v.x,sy=v.y,sw=v.w,sh=v.h,flip=false;
   if(LIVE.on&&LIVE.video.videoWidth){const vw=LIVE.video.videoWidth,r=vw/scene.w;src=LIVE.video;sx*=r;sy*=r;sw*=r;sh*=r;flip=LIVE.facing==='user';if(flip)sx=vw-sx-sw}
-  const long=Math.max(sw,sh),sc=Math.min(1600,long)/long;let c=document.createElement('canvas');c.width=Math.round(sw*sc);c.height=Math.round(sh*sc);
+  const long=Math.max(sw,sh),sc=Math.min(2160,long)/long;let c=document.createElement('canvas');c.width=Math.round(sw*sc);c.height=Math.round(sh*sc);
   const x=c.getContext('2d');x.imageSmoothingQuality='high';if(flip){x.save();x.translate(c.width,0);x.scale(-1,1)}x.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);if(flip)x.restore();
   const notes=[];
   if(LIVE.on){const tl=liveAnalyse(grayTiny(c,200)).tilt;if(tl!==null&&Math.abs(tl)>.8&&Math.abs(tl)<8){c=rotateCover(c,-tl);notes.push('straightened '+Math.abs(tl).toFixed(1)+'°')}}
@@ -653,9 +653,10 @@ const FRAMES=['Plain','White','Paper','Black','Negative','Specs'];
 const E={st:null,P:{...P0},look:'Clean',lookDirty:false,frame:'Plain',stamp:false,tab:'Looks',hist:[],hi:-1,meta:null,id:null,compare:false,dirty:false,seed:3,noise:null,overlays:null};
 const edC=$('#edC'),edx=edC.getContext('2d');
 function hue2rgb(h){h=((h%360)+360)%360;const f=n=>{const k=(n+h/30)%12;return .5-.5*Math.max(-1,Math.min(k-3,9-k,1))};return[f(0),f(8),f(4)]}
-function makeState(srcCanvas){
+function makeState(srcCanvas,skipGlow){
   const w=srcCanvas.width,h=srcCanvas.height,x=srcCanvas.getContext('2d',{willReadFrequently:true});
   const src=x.getImageData(0,0,w,h);
+  if(skipGlow){const work=document.createElement('canvas');work.width=w;work.height=h;return{w,h,src,glow:null,out:new ImageData(w,h),work,wx:work.getContext('2d')}}
   // soft blurred copy for halation / glow
   const a=document.createElement('canvas');a.width=Math.max(2,w>>3);a.height=Math.max(2,h>>3);a.getContext('2d').drawImage(srcCanvas,0,0,a.width,a.height);
   const b=document.createElement('canvas');b.width=Math.max(2,w/28|0);b.height=Math.max(2,h/28|0);b.getContext('2d').drawImage(a,0,0,b.width,b.height);
@@ -689,7 +690,8 @@ function enhanceImage(img){
   return{dn,sh,sigma:sig}}
 
 /* ---------- AI super-resolution (RDN / ESRGAN family, runs in the browser via TensorFlow.js) ---------- */
-const AI={model:null,loading:null,busy:false,token:0,backend:'',enabled:(()=>{try{return localStorage.getItem('pictify.ai')!=='0'}catch(e){return true}})()};
+const RES={hd:1920,k4:3840};
+const AI={model:null,loading:null,busy:false,token:0,backend:'',res:(()=>{try{return localStorage.getItem('pictify.res')==='k4'?'k4':'hd'}catch(e){return'hd'}})(),enabled:(()=>{try{return localStorage.getItem('pictify.ai')!=='0'}catch(e){return true}})()};
 const TF_URL='https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js';
 const MODEL_URL=k=>`https://cdn.jsdelivr.net/npm/@upscalerjs/esrgan-${k}@1.0.0/models/x2/model.json`;
 function loadScript(u){return new Promise((res,rej)=>{const e=document.createElement('script');e.src=u;e.onload=res;e.onerror=()=>rej(new Error('script'));document.head.appendChild(e)})}
@@ -719,22 +721,37 @@ async function superRes(cv,onProg,tok){
     onProg(n+1,tiles.length);await tf.nextFrame();
   }
   return out}
+function resizeLong(c,T,sharp){const k=T/Math.max(c.width,c.height);let cur=c,w=c.width,h=c.height;const tw=Math.round(c.width*k),th=Math.round(c.height*k);
+  while(w>tw*2||h>th*2){const nw=Math.max(tw,Math.round(w/2)),nh=Math.max(th,Math.round(h/2)),t=document.createElement('canvas');t.width=nw;t.height=nh;const x=t.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(cur,0,0,nw,nh);cur=t;w=nw;h=nh}
+  const o=document.createElement('canvas');o.width=tw;o.height=th;const x=o.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(cur,0,0,tw,th);if(sharp)sharpen3(o,sharp);return o}
+function fitCanvas(c,m){return Math.max(c.width,c.height)<=m?c:resizeLong(c,m,0)}
+function sharpen3(c,amt){const w=c.width,h=c.height,x=c.getContext('2d',{willReadFrequently:true}),id=x.getImageData(0,0,w,h),s=id.data,o=new Uint8ClampedArray(s),W4=w*4;
+  for(let y=1;y<h-1;y++)for(let xx=1;xx<w-1;xx++){const i=(y*w+xx)*4;for(let k=0;k<3;k++){o[i+k]=s[i+k]*(1+4*amt)-amt*(s[i+k-4]+s[i+k+4]+s[i+k-W4]+s[i+k+W4])}}
+  id.data.set(o);x.putImageData(id,0,0)}
+const toBlob=(c,t,q)=>new Promise(r=>c.toBlob(r,t,q));
+const IDB={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{try{const r=indexedDB.open('pictify',1);r.onupgradeneeded=()=>r.result.createObjectStore('b');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}))},
+  async put(k,v){try{const d=await this.open();return await new Promise((res,rej)=>{const t=d.transaction('b','readwrite');t.objectStore('b').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}},
+  async get(k){try{const d=await this.open();return await new Promise(res=>{const r=d.transaction('b').objectStore('b').get(k);r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)})}catch(e){return null}},
+  async del(k){try{const d=await this.open();return await new Promise(res=>{const t=d.transaction('b','readwrite');t.objectStore('b').delete(k);t.oncomplete=res;t.onerror=res})}catch(e){}}};
 async function runAI(){
   if(!E.st||AI.busy||E.aiDone)return;const tok=++AI.token;AI.busy=true;if(E.tab==='Enhance')buildPanel();
   pill('Loading AI model');
-  try{await loadAI()}catch(e){if(tok===AI.token){AI.busy=false;pill('');toast("The AI model couldn't load here, so on-device enhancement is used");if(E.tab==='Enhance')buildPanel()}return}
+  try{await loadAI()}catch(e){if(tok===AI.token){AI.busy=false;pill('');toast("The AI model couldn't load here, so on-device enhancement is used");if(E.tab==='Enhance')buildPanel();if(E.saveWhenDone){E.saveWhenDone=false;doSave()}}return}
   if(tok!==AI.token)return;
-  let src=E.srcCanvas;if(E.st.dn){const t=document.createElement('canvas');t.width=E.st.w;t.height=E.st.h;t.getContext('2d').putImageData(new ImageData(E.st.dn,E.st.w,E.st.h),0,0);src=t}
-  const cap=AI.backend==='webgl'?800:360,m=Math.max(src.width,src.height);let inp=src;
-  if(m>cap){const k=cap/m;inp=document.createElement('canvas');inp.width=Math.round(src.width*k);inp.height=Math.round(src.height*k);const c=inp.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(src,0,0,inp.width,inp.height)}
+  const gpu=AI.backend==='webgl',T=RES[AI.res],base=E.base,Lin=Math.min(Math.max(base.width,base.height),gpu?Math.round(T*.6):640);
   try{
+    let inp=fitCanvas(base,Lin);
+    try{const e=enhanceImage(inp.getContext('2d',{willReadFrequently:true}).getImageData(0,0,inp.width,inp.height)),t=document.createElement('canvas');t.width=inp.width;t.height=inp.height;t.getContext('2d').putImageData(new ImageData(e.dn,inp.width,inp.height),0,0);inp=t}catch(e){}
+    pill('Enhancing with AI 0%');await tf.nextFrame();
     const out=await superRes(inp,(a,b)=>pill(`Enhancing with AI ${Math.round(a/b*100)}%`),tok);
     if(tok!==AI.token)return;
-    E.srcCanvas=out;E.st=makeState(out);E.overlays=makeOverlays(E.st.w,E.st.h);E.aiDone=true;
+    pill('Finishing');await tf.nextFrame();
+    const hi=resizeLong(out,T,.3);E.hires=hi;const pv=fitCanvas(hi,1280);
+    E.srcCanvas=pv;E.st=makeState(pv);E.overlays=makeOverlays(E.st.w,E.st.h);E.aiDone=true;
     E.P.denoise=Math.min(E.P.denoise||0,.3);E.P.detail=Math.min(E.P.detail||0,.3);LOOKS[0].p.denoise=E.P.denoise;LOOKS[0].p.detail=E.P.detail;
-    localEnh(false);commit();buildPanel();buildTabs();schedule();toast('Enhanced with AI · '+out.width+'×'+out.height)
+    localEnh(false);commit();buildPanel();buildTabs();schedule();toast('Enhanced to '+hi.width+'×'+hi.height)
   }catch(e){if(e.message!=='abort'){console.warn(e);toast('AI enhance failed, using on-device enhance')}}
-  finally{if(tok===AI.token){AI.busy=false;pill('');if(E.tab==='Enhance')buildPanel()}}
+  finally{if(tok===AI.token){AI.busy=false;pill('');if(E.tab==='Enhance')buildPanel();if(E.saveWhenDone){E.saveWhenDone=false;doSave()}}}
 }
 function localEnh(showPill){const st=E.st;if(showPill)pill('Enhancing');setTimeout(()=>{if(E.st!==st)return;const e=enhanceImage(st.src);st.dn=e.dn;st.sh=e.sh;if(!AI.busy)pill('');schedule()},60)}
 let NOISE=null;function noise(){if(NOISE)return NOISE;NOISE=new Uint8Array(512*512);const R=rng(99);for(let i=0;i<NOISE.length;i++)NOISE[i]=R()*255;return NOISE}
@@ -764,12 +781,12 @@ function process(P,st){
     }}
 }
 function makeOverlays(w,h){
-  const R=rng(E.seed*13+5);
+  const R=rng(E.seed*13+5),K=Math.max(1,Math.max(w,h)/1200);
   const sc=document.createElement('canvas');sc.width=w;sc.height=h;const s=sc.getContext('2d');s.lineCap='round';
-  for(let i=0;i<6;i++){const x=R()*w;s.strokeStyle=`rgba(255,255,255,${.25+R()*.4})`;s.lineWidth=.7+R()*1.4;s.beginPath();let px=x;s.moveTo(px,0);for(let y=0;y<=h;y+=h/12){px+=(R()-.5)*3;s.lineTo(px,y)}s.stroke()}
-  for(let i=0;i<4;i++){s.strokeStyle='rgba(255,255,255,.5)';s.lineWidth=.8;s.beginPath();const x=R()*w,y=R()*h,l=20+R()*80,a=R()*6.28;s.moveTo(x,y);s.quadraticCurveTo(x+Math.cos(a)*l*.5+10,y+Math.sin(a)*l*.5-12,x+Math.cos(a)*l,y+Math.sin(a)*l);s.stroke()}
+  for(let i=0;i<6;i++){const x=R()*w;s.strokeStyle=`rgba(255,255,255,${.25+R()*.4})`;s.lineWidth=(.7+R()*1.4)*K;s.beginPath();let px=x;s.moveTo(px,0);for(let y=0;y<=h;y+=h/12){px+=(R()-.5)*3;s.lineTo(px,y)}s.stroke()}
+  for(let i=0;i<4;i++){s.strokeStyle='rgba(255,255,255,.5)';s.lineWidth=.8*K;s.beginPath();const x=R()*w,y=R()*h,l=(20+R()*80)*K,a=R()*6.28;s.moveTo(x,y);s.quadraticCurveTo(x+Math.cos(a)*l*.5+10,y+Math.sin(a)*l*.5-12,x+Math.cos(a)*l,y+Math.sin(a)*l);s.stroke()}
   const dc=document.createElement('canvas');dc.width=w;dc.height=h;const d=dc.getContext('2d');
-  for(let i=0;i<160;i++){const r=.5+Math.pow(R(),3)*2.6;d.fillStyle=`rgba(255,255,255,${.35+R()*.55})`;d.beginPath();d.arc(R()*w,R()*h,r,0,7);d.fill()}
+  for(let i=0;i<160;i++){const r=(.5+Math.pow(R(),3)*2.6)*K;d.fillStyle=`rgba(255,255,255,${.35+R()*.55})`;d.beginPath();d.arc(R()*w,R()*h,r,0,7);d.fill()}
   return{scratch:sc,dust:dc,leakX:E.seed%2?1:0,leakY:.15+((E.seed*37)%60)/100}
 }
 function composeInto(target,st,P,frame,stamp,meta,original){
@@ -848,8 +865,9 @@ function buildPanel(){
     p.innerHTML=ADJ.map(sliderHTML).join('')+'<div class="sec">Colour grading</div>'+GRADE.map(sliderHTML).join('');bindSliders(p);
   }else if(E.tab==='Enhance'){
     const sp='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 3l1.7 5.1L17 10l-5.3 1.9L10 17l-1.7-5.1L3 10l5.3-1.9z"/><path d="M18 14l.9 2.6 2.6.9-2.6.9L18 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>';
-    p.innerHTML=`<button class="bigbtn" id="aiBtn" ${E.aiDone||AI.busy?'disabled':''}>${sp}${E.aiDone?'Enhanced with AI':AI.busy?'Enhancing…':'Enhance with AI'}</button>`+ENH.map(sliderHTML).join('')+`<div class="frow"><span>Enhance new photos automatically</span><span class="sw ${AI.enabled?'on':''}" id="aiSw" style="cursor:pointer"></span></div>`;bindSliders(p);
+    p.innerHTML=`<button class="bigbtn" id="aiBtn" ${E.aiDone||AI.busy?'disabled':''}>${sp}${E.aiDone&&E.hires?'Enhanced to '+E.hires.width+'×'+E.hires.height:E.aiDone?'Enhanced with AI':AI.busy?'Enhancing…':'Enhance with AI'}</button><div class="frames" style="grid-template-columns:1fr 1fr;padding:2px 0 6px"><button class="fr ${AI.res==='hd'?'on':''}" data-r="hd">HD 1920</button><button class="fr ${AI.res==='k4'?'on':''}" data-r="k4">4K 3840</button></div>`+ENH.map(sliderHTML).join('')+`<div class="frow"><span>Enhance new photos automatically</span><span class="sw ${AI.enabled?'on':''}" id="aiSw" style="cursor:pointer"></span></div>`;bindSliders(p);
     $('#aiBtn').onclick=()=>runAI();
+    p.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{AI.res=b.dataset.r;try{localStorage.setItem('pictify.res',AI.res)}catch(e){}if(!AI.busy)E.aiDone=false;buildPanel()});
     $('#aiSw').onclick=()=>{AI.enabled=!AI.enabled;try{localStorage.setItem('pictify.ai',AI.enabled?'1':'0')}catch(e){}buildPanel()};
   }else if(E.tab==='Effects'){
     p.innerHTML=FX.map(sliderHTML).join('')+`<button class="btn" id="reLeak" style="margin:10px 0;height:36px;font-size:13px;width:100%">Shuffle leaks & dust</button>`;bindSliders(p);
@@ -866,7 +884,7 @@ prev.addEventListener('pointerdown',()=>{E.compare=true;schedule()});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>prev.addEventListener(ev,()=>{if(E.compare){E.compare=false;schedule()}}));
 
 function openEditor(srcCanvas,meta,entry){
-  AI.token++;AI.busy=false;
+  AI.token++;AI.busy=false;E.saveWhenDone=false;E.hires=entry&&entry.baseCanvas||null;E.base=E.hires||srcCanvas;srcCanvas=fitCanvas(srcCanvas,1280);setSaveLabel('Save');
   E.meta=meta;E.id=entry?entry.id:null;E.st=makeState(srcCanvas);E.srcCanvas=srcCanvas;E.seed=entry?entry.seed||3:3;E.overlays=makeOverlays(E.st.w,E.st.h);
   if(entry){LOOKS[0].p=entry.autoP||{};E.P={...P0,...entry.P};E.look=entry.look;E.lookDirty=entry.ld;E.frame=entry.frame;E.stamp=entry.stamp}
   else{const au=autoEnhance(srcCanvas);LOOKS[0].p={...au.P};E.P={...P0,...au.P,exposure:clamp((au.P.exposure||0)+(meta.ev||0),-2,2)};E.look='Auto';E.lookDirty=!!meta.ev;E.frame='Plain';E.stamp=false;E.autoNotes=[...(meta.notes||[]),...au.notes];setTimeout(()=>toast((meta.label?meta.label[0].toUpperCase()+meta.label.slice(1)+' · ':'')+'Auto-adjusted'+(E.autoNotes.length?': '+E.autoNotes.join(', '):'')),500)}
@@ -889,26 +907,47 @@ $('#delBtn').onclick=()=>{const b=$('#delBtn');if(b.textContent==='Delete'){b.te
 const KEY='pictify.lib.v1';let LIB=[];
 try{LIB=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){LIB=[]}
 function persist(){const arr=LIB.slice();while(arr.length){try{localStorage.setItem(KEY,JSON.stringify(arr));return}catch(e){arr.pop()}}try{localStorage.removeItem(KEY)}catch(e){}}
-function removeEntry(id){LIB=LIB.filter(e=>e.id!==id);persist();updateThumb()}
+function removeEntry(id){IDB.del(id+':final');IDB.del(id+':base');LIB=LIB.filter(e=>e.id!==id);persist();updateThumb()}
 function updateThumb(){const i=$('#thumbImg');if(LIB[0]){i.src=LIB[0].final}else{i.src=scene?scene.canvas.toDataURL('image/jpeg',.3):''}}
+function setSaveLabel(t){$('#saveBtn').lastChild.textContent=t}
 $('#saveBtn').onclick=()=>{
-  abortAI();
-  const fin=edC.toDataURL('image/jpeg',.9),src=E.srcCanvas.toDataURL('image/jpeg',.92);
-  const e={id:E.id||('p'+Date.now()),final:fin,src,meta:E.meta,P:E.P,look:E.look,ld:E.lookDirty,frame:E.frame,stamp:E.stamp,seed:E.seed,autoP:LOOKS[0].p,ai:!!E.aiDone,date:E.meta.date};
-  LIB=LIB.filter(x=>x.id!==e.id);LIB.unshift(e);persist();updateThumb();toast('Saved to your library');openLibrary();
-};
+  if(AI.busy){if(E.saveWhenDone){E.saveWhenDone=false;abortAI();doSave()}else{E.saveWhenDone=true;setSaveLabel('Save now');toast('Finishing the enhance, then saving. Tap again to save now')}return}
+  doSave()};
+async function doSave(){
+  const id=E.id||('p'+Date.now()),btn=$('#saveBtn');btn.disabled=true;setSaveLabel('Saving…');
+  let hiFinal=null;
+  try{
+    if(E.hires){pill('Rendering '+E.hires.width+'×'+E.hires.height);await new Promise(r=>setTimeout(r,60));
+      const ov=E.overlays,stF=makeState(E.hires,!(E.P.halation||E.P.glow));E.overlays=makeOverlays(stF.w,stF.h);
+      const c=document.createElement('canvas');try{composeInto(c,stF,E.P,E.frame,E.stamp,E.meta,false)}finally{E.overlays=ov}hiFinal=c}
+  }catch(err){console.warn(err);hiFinal=null;toast('Not enough memory for the full size, saved at preview size')}
+  pill('');
+  const fin=fitCanvas(edC,1000).toDataURL('image/jpeg',.88),src=E.srcCanvas.toDataURL('image/jpeg',.92);
+  let hiW=0,hiH=0;
+  if(hiFinal){const fb=await toBlob(hiFinal,'image/jpeg',.93),bb=await toBlob(E.hires,'image/jpeg',.95);await IDB.put(id+':final',fb);await IDB.put(id+':base',bb);hiW=hiFinal.width;hiH=hiFinal.height}
+  else{await IDB.del(id+':final');await IDB.del(id+':base')}
+  const e={id,final:fin,src,meta:E.meta,P:E.P,look:E.look,ld:E.lookDirty,frame:E.frame,stamp:E.stamp,seed:E.seed,autoP:LOOKS[0].p,ai:!!E.aiDone,hiW,hiH,date:E.meta.date};
+  LIB=LIB.filter(x=>x.id!==e.id);LIB.unshift(e);persist();updateThumb();btn.disabled=false;setSaveLabel('Save');toast(hiW?'Saved · '+hiW+'×'+hiH:'Saved to your library');openLibrary();
+}
 function openLibrary(){
   show('library');const g=$('#grid');
   g.innerHTML=LIB.length?'':'<div class="empty">No photos yet.<br>Shoot one and tap Save.</div>';
   LIB.forEach(e=>{const b=document.createElement('button');b.innerHTML=`<img src="${e.final}" alt="Saved photo">`;b.onclick=()=>openDetail(e.id);g.appendChild(b)});
 }
 let curId=null;
-function openDetail(id){
-  const e=LIB.find(x=>x.id===id);if(!e)return;curId=id;show('detail');$('#dImg').src=e.final;
-  const d=new Date(e.date);$('#dTitle').innerHTML=`${d.toLocaleString('en',{month:'short'})} ${d.getDate()}${e.meta.raw?' · RAW':''}`;
+let dUrl=null;
+async function openDetail(id){
+  const e=LIB.find(x=>x.id===id);if(!e)return;curId=id;show('detail');$('#dImg').src=e.final;if(dUrl){URL.revokeObjectURL(dUrl);dUrl=null}
+  const d=new Date(e.date);$('#dTitle').innerHTML=`${d.toLocaleString('en',{month:'short'})} ${d.getDate()}${e.meta.raw?' · RAW':''}${e.hiW?' · '+e.hiW+'×'+e.hiH:''}`;
+  if(e.hiW){const b=await IDB.get(e.id+':final');if(b&&curId===id){dUrl=URL.createObjectURL(b);$('#dImg').src=dUrl}}
 }
 $('#libBack').onclick=()=>show('camera');$('#dBack').onclick=openLibrary;
-$('#dEdit').onclick=()=>{const e=LIB.find(x=>x.id===curId);if(!e)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);openEditor(c,e.meta,e)};im.src=e.src};
+$('#dEdit').onclick=async()=>{const e=LIB.find(x=>x.id===curId);if(!e)return;
+  const load=u=>new Promise(r=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);r(c)};i.src=u});
+  const c=await load(e.src);let base=null;if(e.hiW){const b=await IDB.get(e.id+':base');if(b){const u=URL.createObjectURL(b);base=await load(u);URL.revokeObjectURL(u)}}
+  openEditor(c,e.meta,Object.assign({},e,{baseCanvas:base}))};
+$('#dDown').onclick=async()=>{const e=LIB.find(x=>x.id===curId);if(!e)return;let b=e.hiW?await IDB.get(e.id+':final'):null;if(!b)b=await (await fetch(e.final)).blob();
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pictify-'+String(e.date||'').slice(0,10)+'.jpg';document.body.appendChild(a);a.click();a.remove();toast('Downloading')};
 $('#dDel').onclick=()=>{const b=$('#dDel');if(!b.dataset.arm){b.dataset.arm=1;toast('Tap the bin again to delete');setTimeout(()=>delete b.dataset.arm,2500);return}delete b.dataset.arm;removeEntry(curId);openLibrary()};
 $('#dIg').onclick=()=>toast('Instagram sharing needs the native app');
 async function copyImg(){
