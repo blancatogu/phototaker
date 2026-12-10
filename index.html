@@ -126,6 +126,11 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .dbar .sm{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:#aaa;width:64px}
 #toast{position:absolute;left:50%;bottom:120px;transform:translate(-50%,20px);background:#2b2b2f;color:#fff;padding:10px 16px;border-radius:18px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:86%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+#camGate{position:absolute;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:18px;z-index:8}
+#camGate.hidden{display:none}
+.gc{text-align:center;max-width:300px;display:flex;flex-direction:column;gap:10px}
+.gc h3{margin:0;font-size:20px}.gc p{margin:0 0 6px;font-size:13px;line-height:1.45;color:#c9c9ce}
+.gc .btn{width:100%}.gc .lnk{color:var(--dim);font-size:13px;padding:8px}
 </style>
 </head>
 <body>
@@ -145,7 +150,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
     <div class="menu rr hidden" id="moreMenu"></div>
   </div>
   <div id="vfWrap">
-    <div id="vf"><canvas id="vfc"></canvas><div id="readout" class="hidden"></div><div id="poseCard" class="hidden"><canvas width="140" height="160"></canvas><span id="poseName"></span></div><div id="devPill" class="hidden"><span class="spin"></span>Developing RAW</div><div id="flashO"></div></div>
+    <div id="vf"><canvas id="vfc"></canvas><div id="readout" class="hidden"></div><div id="poseCard" class="hidden"><canvas width="140" height="160"></canvas><span id="poseName"></span></div><div id="devPill" class="hidden"><span class="spin"></span>Developing RAW</div><div id="flashO"></div><div id="camGate"><div class="gc"><h3>Use your camera</h3><p id="gateMsg">Point your phone at something and the coach will find the shot, tell you where to move, and warn you about tilt and bad light.</p><button class="btn y" id="gateStart">Open camera</button><button class="btn" id="gatePhoto">Take a photo with the phone camera</button><button class="lnk" id="gateDemo">Try the demo scene</button></div></div></div>
   </div>
   <div class="bottom">
     <div id="hint"></div>
@@ -186,7 +191,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
   <div class="dbar"><button class="sm" id="dIg"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.8" cy="7.2" r=".6"/></svg>Instagram</button><button class="btn w" id="dEdit"><svg class="ic" viewBox="0 0 24 24" style="stroke:#111;width:18px;height:18px"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Edit</button><button class="sm" id="dShare"><svg class="ic" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M6 12v7a1 1 0 001 1h10a1 1 0 001-1v-7"/></svg>Share</button></div>
 </section>
 
-<input type="file" id="file" accept="image/*" class="hidden">
+<input type="file" id="file" accept="image/*" class="hidden"><input type="file" id="fileCam" accept="image/*" capture="environment" class="hidden"><video id="liveVid" playsinline muted autoplay style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <div id="toast"></div>
 </div>
 
@@ -323,10 +328,13 @@ function buildManMenu(){
 function expEV(){const M=cam.man;return clamp(M.ev+(M.on?Math.log2((SHUT[M.sh]/(1/125))*(M.iso/400)):0),-3,3)}
 function applyExposure(){const ev=expEV();vfc.style.filter=Math.abs(ev)<.01?'':`brightness(${Math.pow(2,ev).toFixed(3)})`;const r=$('#readout');r.classList.toggle('hidden',!cam.man.on);r.textContent=`${shutLabel(cam.man.sh)} · ISO ${cam.man.iso}`}
 function buildMoreMenu(){
-  const m=$('#moreMenu');m.innerHTML=`<h6>Viewfinder</h6><button class="mi" id="gridSw">Grid<span class="sw ${cam.grid?'on':''}"></span></button><button class="mi" id="loadBtn"><svg class="ic" viewBox="0 0 24 24" style="width:18px"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>Use my own photo</button><button class="mi" id="demoBtn"><svg class="ic" viewBox="0 0 24 24" style="width:18px"><path d="M20 12a8 8 0 11-2.6-5.9M20 4v5h-5"/></svg>Reset demo scene</button><div class="mrow" style="color:var(--dim);line-height:1.4;max-width:210px">Browsers can't give an embedded page the live camera, so the viewfinder shows a scene. Drag to move the phone, pinch or scroll to zoom.</div>`;
+  const m=$('#moreMenu');m.innerHTML=`<h6>Camera</h6>${LIVE.can?`<button class="mi" id="liveSw">Live camera<span class="sw ${LIVE.on?'on':''}"></span></button>`:''}${LIVE.on?'<button class="mi" id="flipBtn">Flip camera</button>':''}<button class="mi" id="snapBtn">Take a photo (phone camera)</button><h6>Viewfinder</h6><button class="mi" id="gridSw">Grid<span class="sw ${cam.grid?'on':''}"></span></button><button class="mi" id="loadBtn"><svg class="ic" viewBox="0 0 24 24" style="width:18px"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>Use my own photo</button><button class="mi" id="demoBtn"><svg class="ic" viewBox="0 0 24 24" style="width:18px"><path d="M20 12a8 8 0 11-2.6-5.9M20 4v5h-5"/></svg>Reset demo scene</button><div class="mrow" style="color:var(--dim);line-height:1.4;max-width:210px">Demo scene: drag to move the phone. Live camera: move your real phone. Pinch or scroll to zoom.</div>`;
   $('#gridSw').onclick=()=>{cam.grid=!cam.grid;buildMoreMenu()};
   $('#loadBtn').onclick=()=>{closeMenus();$('#file').click()};
-  $('#demoBtn').onclick=()=>{closeMenus();scene=buildDemoScene();resetCam();layoutVF()};
+  $('#snapBtn').onclick=()=>{closeMenus();$('#fileCam').click()};
+  if($('#liveSw'))$('#liveSw').onclick=()=>{closeMenus();LIVE.on?(stopLive(),scene=buildDemoScene(),resetCam(),layoutVF()):openLive('environment')};
+  if($('#flipBtn'))$('#flipBtn').onclick=()=>{closeMenus();openLive(LIVE.facing==='user'?'environment':'user')};
+  $('#demoBtn').onclick=()=>{closeMenus();stopLive();hideGate();scene=buildDemoScene();resetCam();layoutVF()};
 }
 $('#aspBtn').onclick=()=>{const o=!$('#aspMenu').classList.contains('hidden');closeMenus();if(!o){buildAspMenu();$('#aspMenu').classList.remove('hidden')}};
 $('#manBtn').onclick=()=>{const o=!$('#manMenu').classList.contains('hidden');closeMenus();if(!o){buildManMenu();$('#manMenu').classList.remove('hidden')}};
@@ -335,13 +343,14 @@ $('#flashBtn').onclick=()=>{cam.flash=!cam.flash;$('#flashBtn').innerHTML=cam.fl
 $('#flashBtn').innerHTML=IC.flashOff;
 function timerUI(){const b=$('#timerBtn');b.innerHTML=cam.timer?`<span>${cam.timer}s</span>`:IC.timer;b.classList.toggle('on',!!cam.timer)}
 $('#timerBtn').onclick=()=>{cam.timer=cam.timer===0?3:cam.timer===3?10:0;timerUI()};timerUI();
-$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{scene=sceneFromImage(im);resetCam();layoutVF();toast('Photo loaded as your scene');URL.revokeObjectURL(im.src)};im.onerror=()=>toast("Couldn't open that image");im.src=URL.createObjectURL(f);e.target.value=''};
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{stopLive();hideGate();scene=sceneFromImage(im);resetCam();layoutVF();toast('Photo loaded as your scene');URL.revokeObjectURL(im.src)};im.onerror=()=>toast("Couldn't open that image");im.src=URL.createObjectURL(f);e.target.value=''};
 
 /* ---------- zoom pills ---------- */
-const PRE=[.5,1,2,5];
+const LIVE={on:false,can:false,stream:null,facing:'environment',video:null,prevG:null,info:null,tA:0,tR:0};
+const PRE_STD=[.5,1,2,5],PRE_LIVE=[.5,1,1.5,2.5];const PRE=()=>LIVE.on?PRE_LIVE:PRE_STD;const zl=z=>LIVE.on?z*2:z;
 function buildPills(){
-  const near=PRE.reduce((b,p,i)=>Math.abs(p-cam.z)<Math.abs(PRE[b]-cam.z)?i:b,0),exact=Math.abs(PRE[near]-cam.z)<.04;
-  $('#pills').innerHTML=PRE.map((p,i)=>`<button class="pill ${i===near?'on':''}" data-z="${p}">${i===near&&!exact?cam.z.toFixed(1)+'×':(p===.5?'.5x':p+'x')}</button>`).join('');
+  const PR=PRE();const near=PR.reduce((b,p,i)=>Math.abs(p-cam.z)<Math.abs(PR[b]-cam.z)?i:b,0),exact=Math.abs(PR[near]-cam.z)<.04;
+  $('#pills').innerHTML=PR.map((p,i)=>`<button class="pill ${i===near?'on':''}" data-z="${p}">${i===near&&!exact?zl(cam.z).toFixed(1)+'×':(zl(p)===.5?'.5x':zl(p)+'x')}</button>`).join('');
   $$('#pills .pill').forEach(b=>b.onclick=()=>{if(cam.lock)return;animateTo({z:+b.dataset.z},350)});
 }
 let pillKey='';
@@ -363,7 +372,7 @@ vfc.addEventListener('pointerdown',e=>{
   vfc.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});closeMenus();
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:cam.z};drag=null;return}
   if(G.drawing){const r=vfc.getBoundingClientRect();drag={mode:'draw',x0:e.clientX-r.left,y0:e.clientY-r.top};G.drawRect={x:drag.x0,y:drag.y0,w:0,h:0}}
-  else if(!cam.lock)drag={mode:'pan',x:e.clientX,y:e.clientY,cx:cam.cx,cy:cam.cy}
+  else if(!cam.lock&&!LIVE.on)drag={mode:'pan',x:e.clientX,y:e.clientY,cx:cam.cx,cy:cam.cy}
 });
 vfc.addEventListener('pointermove',e=>{
   if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -392,7 +401,8 @@ function analyse(){
   for(let i=0;i<sal.length;i++)sal[i]/=mx;
   return{sw,sh,d,sal,sc:sw/scene.w}
 }
-function findShot(){
+function iou(a,b){const x=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),y=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)),i=x*y;return i/(a.w*a.h+b.w*b.h-i)}
+function findShot(prev){
   const A=analyse(),{sw,sh,sal,d,sc}=A,v=vp();
   const vx=clamp(v.x*sc,0,sw-1),vy=clamp(v.y*sc,0,sh-1),vw=Math.min(v.w*sc,sw-vx),vh=Math.min(v.h*sc,sh-vy);
   let tot=0;for(let y=Math.floor(vy);y<vy+vh;y++)for(let x=Math.floor(vx);x<vx+vw;x++)tot+=sal[y*sw+x]||0;tot=tot||1;
@@ -400,12 +410,12 @@ function findShot(){
   for(const f of[.3,.4,.5]){
     let cw=vw*f,ch=cw/cam.ratio;if(ch>vh*.98){ch=vh*.98;cw=ch*cam.ratio}
     for(let y=vy;y+ch<=vy+vh+.01;y+=1.5)for(let x=vx;x+cw<=vx+vw+.01;x+=1.5){
-      let sum=0,sx=0,sy=0,n=0;const x0=Math.floor(x),x1=Math.floor(x+cw),y0=Math.floor(y),y1=Math.floor(y+ch);
-      for(let yy=y0;yy<y1;yy++)for(let xx=x0;xx<x1;xx++){const s=sal[yy*sw+xx];sum+=s;sx+=s*xx;sy+=s*yy;n++}
+      let sum=0,sx=0,sy=0,n=0,sIn=0,nIn=0;const x0=Math.floor(x),x1=Math.floor(x+cw),y0=Math.floor(y),y1=Math.floor(y+ch),mx_=cw*.18,my_=ch*.18;
+      for(let yy=y0;yy<y1;yy++)for(let xx=x0;xx<x1;xx++){const s=sal[yy*sw+xx];sum+=s;sx+=s*xx;sy+=s*yy;n++;if(xx>=x+mx_&&xx<x+cw-mx_&&yy>=y+my_&&yy<y+ch-my_){sIn+=s;nIn++}}
       if(!n||!sum)continue;const mean=sum/n,mass=sum/tot,rx=(sx/sum-x)/cw,ry=(sy/sum-y)/ch;
       let th=1e9;for(const px of[1/3,2/3])for(const py of[1/3,2/3])th=Math.min(th,Math.hypot(rx-px,ry-py));
       const cxs=(x+cw/2)/sc,cys=(y+ch/2)/sc;let wt=1;for(const r of scene.regions)if(cxs>=r.x&&cxs<=r.x+r.w&&cys>=r.y&&cys<=r.y+r.h)wt=Math.max(wt,r.wt);
-      const score=(mean*.78+Math.min(1,mass*2.2)*.06+(1-Math.min(1,th*2))*.16)*wt*(.85+.6*(1-f));
+      const score=(mean*.78+Math.min(1,mass*2.2)*.06+(1-Math.min(1,th*2))*.16)*wt*(.85+.6*(1-f))*(prev?1+.9*iou(prev,{x:x/sc,y:y/sc,w:cw/sc,h:ch/sc}):1)*(1+.6*clamp(((nIn?sIn/nIn:0)-(n>nIn?(sum-sIn)/(n-nIn):0))/((sum/n)+.02),-.4,.5))*(1-.3*Math.hypot((x+cw/2-vx-vw/2)/vw,(y+ch/2-vy-vh/2)/vh))*(.75+.5*clamp(mean/(tot/(vw*vh)),0,1.6));
       if(!best||score>best.score)best={score,x:x/sc,y:y/sc,w:cw/sc,h:ch/sc,x0,x1,y0,y1}
     }}
   if(!best)return null;
@@ -450,20 +460,20 @@ $('#drawBtn').onclick=()=>{
 
 function guideTick(){
   const t=G.target,s=vpSize();
-  const dest=clampCenter(t.x+t.w/2,t.y+t.h/2),ox=(dest[0]-cam.cx)/s.w,oy=(dest[1]-cam.cy)/s.h;
+  const dest=LIVE.on?[t.x+t.w/2,t.y+t.h/2]:clampCenter(t.x+t.w/2,t.y+t.h/2),ox=(dest[0]-cam.cx)/s.w,oy=(dest[1]-cam.cy)/s.h;
   const zt=zoomForWidth(t.w),zr=cam.z/zt;
   const centered=Math.abs(ox)<.045&&Math.abs(oy)<.045;
   G.off={ox,oy,centered};
   if(cam.anim)return;
   if(!G.autoZoomed){
     if(centered){G.autoZoomed=true;cam.lock=true;G.hintOverride='Centered, framing up…';
-      animateTo({z:zt,cx:t.x+t.w/2,cy:t.y+t.h/2},1100,()=>{cam.lock=false;G.hintOverride=null});}
+      animateTo({z:zt,cx:LIVE.on?scene.w/2:t.x+t.w/2,cy:LIVE.on?scene.h/2:t.y+t.h/2},1100,()=>{cam.lock=false;G.hintOverride=null});}
     else{setHint(Math.abs(ox)>=Math.abs(oy)?(ox>0?'Move your phone right':'Move your phone left'):(oy>0?'Move your phone down':'Move your phone up'),'y')}
     return;
   }
   const near=Math.abs(ox)<.06&&Math.abs(oy)<.06&&zr>.92&&zr<1.1;
   G.ready=near;
-  if(near)setHint(G.tip,'g');
+  if(near)setHint(liveWarn()||G.tip,'g');
   else if(Math.abs(ox)>=.06||Math.abs(oy)>=.06)setHint(Math.abs(ox)>=Math.abs(oy)?(ox>0?'Move your phone right':'Move your phone left'):(oy>0?'Move your phone down':'Move your phone up'),'y');
   else setHint(zr>1?'Zoom in a little':'Zoom out a little','y');
   $('#scanBtn').innerHTML=near?IC.redo:IC.x;
@@ -554,16 +564,16 @@ function drawCam(now){
 }
 function frame(now){
   requestAnimationFrame(frame);if(view!=='camera'||!scene)return;
-  stepAnim(now);
+  stepAnim(now);if(LIVE.on)liveTick(now);
   if(G.mode==='idle'||G.mode==='scan'||G.drawing||G.mode==='guide'){
     if(G.mode==='idle'){
       let t='Tap ✦ to scan a new scene',c='';
-      if(G.drawing)t='Drag across the shot you want';else if(G.pose!==null)t='Match the pose, then shoot';
+      if(G.drawing)t='Drag across the shot you want';else if(G.pose!==null)t='Match the pose, then shoot';else{const w=liveWarn();if(w){t=w;c='y'}}
       setHint(t,c)}
     else if(G.mode==='guide'&&G.hintOverride)setHint(G.hintOverride,'y');
   }
   drawCam(now);
-  const key=cam.z.toFixed(1);if(key!==pillKey){pillKey=key;buildPills()}
+  const key=cam.z.toFixed(1)+LIVE.on;if(key!==pillKey){pillKey=key;buildPills()}
 }
 
 /* =============================================================
@@ -573,7 +583,7 @@ function zoomLens(z){return z<.75?'13 mm ƒ/2.2':z<1.5?'24 mm ƒ/1.78':z<3.5?'48
 function capture(){
   const v=vp(),long=Math.max(v.w,v.h),sc=1280/long,c=document.createElement('canvas');c.width=Math.round(v.w*sc);c.height=Math.round(v.h*sc);
   const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(scene.canvas,v.x,v.y,v.w,v.h,0,0,c.width,c.height);
-  return{canvas:c,meta:{raw:cam.raw,lens:zoomLens(cam.z),shutter:shutLabel(cam.man.sh),iso:cam.man.iso,date:new Date().toISOString(),ev:expEV()}}
+  return{canvas:c,meta:{raw:cam.raw,lens:zoomLens(zl(cam.z)),shutter:shutLabel(cam.man.sh),iso:cam.man.iso,date:new Date().toISOString(),ev:expEV()}}
 }
 function doShoot(){
   if(G.developing)return;
@@ -797,6 +807,65 @@ $('#dShare').onclick=copyImg;$('#dCopy').onclick=copyImg;
 /* =============================================================
    BOOT
    ============================================================= */
+/* ---------- live camera ---------- */
+function hideGate(){$('#camGate').classList.add('hidden')}
+function gateMsg(t){$('#gateMsg').textContent=t}
+function stopLive(){if(LIVE.stream)LIVE.stream.getTracks().forEach(t=>t.stop());LIVE.stream=null;LIVE.on=false;LIVE.prevG=null;LIVE.info=null;LIVE.video.srcObject=null;pillKey=''}
+async function startLive(facing){
+  stopLive();
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}});
+  const v=LIVE.video;v.srcObject=stream;await v.play();
+  for(let i=0;i<50&&!v.videoWidth;i++)await new Promise(r=>setTimeout(r,60));
+  if(!v.videoWidth)throw new Error('no video');
+  LIVE.stream=stream;LIVE.facing=facing;LIVE.on=true;
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;scene={canvas:c,w:c.width,h:c.height,demo:false,live:true,regions:[]};
+  cancelGuide(true);pumpLive();resetCam();layoutVF();hideGate();pillKey='';
+}
+async function openLive(facing){
+  try{await startLive(facing)}
+  catch(e){LIVE.on=false;const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
+    $('#camGate').classList.remove('hidden');
+    gateMsg(denied?"The camera was blocked. Allow it in your browser's site settings, or this page is embedded where cameras are disabled. You can still take a photo with the phone's own camera.":"Couldn't open a camera here. You can take a photo with the phone's own camera instead.")}
+}
+function pumpLive(){
+  const v=LIVE.video;if(v.readyState<2||!v.videoWidth)return;
+  const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*k),h=Math.round(v.videoHeight*k),c=scene.canvas;
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;scene.w=w;scene.h=h;layoutVF();resetCam()}
+  const x=c.getContext('2d');if(LIVE.facing==='user'){x.save();x.translate(w,0);x.scale(-1,1);x.drawImage(v,0,0,w,h);x.restore()}else x.drawImage(v,0,0,w,h);
+}
+const MT=document.createElement('canvas');
+function grayTiny(){const w=80,h=Math.max(8,Math.round(w*scene.h/scene.w));MT.width=w;MT.height=h;const x=MT.getContext('2d',{willReadFrequently:true});x.drawImage(scene.canvas,0,0,w,h);const d=x.getImageData(0,0,w,h).data,g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];return{g,w,h}}
+function estShift(a,b){const R=5,m=R+1;let best=1e18,bx=0,by=0;
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){let s=0,n=0;for(let y=m;y<a.h-m;y+=2)for(let x=m;x<a.w-m;x+=2){s+=Math.abs(b.g[(y+dy)*b.w+x+dx]-a.g[y*a.w+x]);n++}s/=n;if(s<best){best=s;bx=dx;by=dy}}
+  return{dx:bx,dy:by,err:best}}
+function liveAnalyse(t){
+  const{g,w,h}=t;let sum=0;for(let i=0;i<g.length;i++)sum+=g[i];const lum=sum/g.length;
+  let hw=0,hs=0,vw=0,vs=0;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const gx=g[y*w+x+1]-g[y*w+x-1],gy=g[(y+1)*w+x]-g[(y-1)*w+x],m=Math.hypot(gx,gy);if(m<40)continue;
+    let a=Math.atan2(gy,gx)*180/Math.PI+90;while(a>90)a-=180;while(a<=-90)a+=180;
+    if(Math.abs(a)<12){hw+=m;hs+=m*a}else if(Math.abs(a)>78){const d=a>0?a-90:a+90;vw+=m;vs+=m*d}}
+  let tilt=null;if(Math.max(hw,vw)>400)tilt=hw>=vw?hs/hw:vs/vw;if(tilt!==null&&LIVE.facing==='user')tilt=-tilt;
+  return{lum,tilt}}
+function liveWarn(){if(!LIVE.on||!LIVE.info)return'';const i=LIVE.info;
+  if(i.tilt!==null&&Math.abs(i.tilt)>2.5&&Math.abs(i.tilt)<12)return i.tilt>0?'Tilt your phone right to level':'Tilt your phone left to level';
+  if(i.lum<45)return'Dark here, find more light';if(i.lum>215)return'Very bright, lower the exposure';return''}
+function liveTick(now){
+  pumpLive();const cur=grayTiny();
+  if(G.mode==='guide'&&G.target&&LIVE.prevG&&LIVE.prevG.w===cur.w&&LIVE.prevG.h===cur.h){
+    const s=estShift(LIVE.prevG,cur);if(s.err<30&&(s.dx||s.dy)){const k=scene.w/cur.w,t=G.target;t.x=clamp(t.x+s.dx*k,-t.w*.4,scene.w-t.w*.6);t.y=clamp(t.y+s.dy*k,-t.h*.4,scene.h-t.h*.6)}}
+  LIVE.prevG=cur;
+  if(now-LIVE.tA>400){LIVE.tA=now;LIVE.info=liveAnalyse(cur)}
+  if(G.mode==='guide'&&G.target&&!G.autoZoomed&&now-LIVE.tR>600){LIVE.tR=now;const r=findShot(G.target);
+    if(r&&iou(G.target,r)>.3){const t=G.target;['x','y','w'].forEach(k=>t[k]=lerp(t[k],r[k],.25));t.h=t.w/cam.ratio}}
+}
+LIVE.video=$('#liveVid');
+{const pp=document.permissionsPolicy||document.featurePolicy;const blocked=pp&&pp.allowsFeature&&!pp.allowsFeature('camera');
+ LIVE.can=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&!blocked;
+ if(!LIVE.can){$('#gateStart').classList.add('hidden');gateMsg("A live camera can't open in this view (it's blocked when a page is embedded). Take a photo with your phone's own camera and the coach will find the best shot in it, or open the standalone version for the live viewfinder.")}}
+$('#gateStart').onclick=()=>openLive('environment');
+$('#gatePhoto').onclick=()=>$('#fileCam').click();
+$('#gateDemo').onclick=hideGate;
+$('#fileCam').onchange=$('#file').onchange;
 scene=buildDemoScene();resetCam();layoutVF();applyExposure();
 $('#scanBtn').innerHTML=IC.spark;buildPills();updateThumb();
 requestAnimationFrame(frame);
