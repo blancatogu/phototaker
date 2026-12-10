@@ -140,6 +140,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .tab{padding:8px 11px!important}
 .bigbtn{width:100%;height:44px;border-radius:12px;background:#2c2810;color:var(--y);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 6px}
 .bigbtn svg{width:18px;height:18px}.bigbtn:disabled{opacity:.55;cursor:default}
+.afb{position:absolute;left:8px;top:8px;border:1px solid #ffd60a;color:#ffd60a;border-radius:4px;font-size:9px;font-weight:700;padding:2px 5px;letter-spacing:.06em;background:#0008;pointer-events:none}
 </style>
 </head>
 <body>
@@ -161,7 +162,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
     <div class="menu rr hidden" id="moreMenu"></div>
   </div>
   <div id="vfWrap">
-    <div id="vf"><canvas id="vfc"></canvas><div id="readout" class="hidden"></div><div id="poseCard" class="hidden"><canvas width="140" height="160"></canvas><span id="poseName"></span></div><div id="devPill" class="hidden"><span class="spin"></span>Developing</div><div id="flashO"></div><div id="camGate"><div class="gc"><svg class="glogo"><use href="#logo"/></svg><h3>Pictify</h3><p id="gateMsg"></p><button class="btn y" id="gateStart">Open camera</button><button class="btn" id="gatePhoto">Take a photo</button><button class="lnk" id="gateDemo">Try the demo scene</button></div></div></div>
+    <div id="vf"><canvas id="vfc"></canvas><div id="afBadge" class="afb hidden">AF</div><div id="readout" class="hidden"></div><div id="poseCard" class="hidden"><canvas width="140" height="160"></canvas><span id="poseName"></span></div><div id="devPill" class="hidden"><span class="spin"></span>Developing</div><div id="flashO"></div><div id="camGate"><div class="gc"><svg class="glogo"><use href="#logo"/></svg><h3>Pictify</h3><p id="gateMsg"></p><button class="btn y" id="gateStart">Open camera</button><button class="btn" id="gatePhoto">Take a photo</button><button class="lnk" id="gateDemo">Try the demo scene</button></div></div></div>
   </div>
   <div class="bottom">
     <div id="hint"></div>
@@ -377,10 +378,10 @@ function stepAnim(now){
 }
 
 /* ---------- pointer: pan / pinch / draw ---------- */
-const ptrs=new Map();let drag=null,pinch=null;
+const ptrs=new Map();let drag=null,pinch=null,tap=null;
 function cssK(){return vfc.clientWidth/vp().w}
 vfc.addEventListener('pointerdown',e=>{
-  vfc.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});closeMenus();
+  vfc.setPointerCapture(e.pointerId);tap=ptrs.size===0?{x:e.clientX,y:e.clientY,t:performance.now()}:null;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});closeMenus();
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:cam.z};drag=null;return}
   if(G.drawing){const r=vfc.getBoundingClientRect();drag={mode:'draw',x0:e.clientX-r.left,y0:e.clientY-r.top};G.drawRect={x:drag.x0,y:drag.y0,w:0,h:0}}
   else if(!cam.lock&&!LIVE.on)drag={mode:'pan',x:e.clientX,y:e.clientY,cx:cam.cx,cy:cam.cy}
@@ -393,6 +394,7 @@ vfc.addEventListener('pointermove',e=>{
   else{const r=vfc.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;G.drawRect={x:Math.min(drag.x0,x),y:Math.min(drag.y0,y),w:Math.abs(x-drag.x0),h:Math.abs(y-drag.y0)}}
 });
 function endPtr(e){
+  if(e.type==='pointerup'&&tap&&ptrs.size<=1&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<10&&performance.now()-tap.t<500&&!G.drawing){tap=null;onTap(e.clientX,e.clientY)}
   ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
   if(drag&&drag.mode==='draw'&&ptrs.size===0){const d=G.drawRect;G.drawRect=null;drag=null;if(d&&(d.w>24||d.h>24))setUserFrame(d);else toast('Drag out the shot you want');return}
   if(ptrs.size===0)drag=null;
@@ -483,7 +485,7 @@ function guideTick(){
     return;
   }
   const near=Math.abs(ox)<.06&&Math.abs(oy)<.06&&zr>.92&&zr<1.1;
-  G.ready=near;
+  G.ready=near;if(near&&!G.wasReady&&LIVE.on)focusScene(t.x+t.w/2,t.y+t.h/2);G.wasReady=near;
   if(near)setHint(liveWarn()||G.tip,'g');
   else if(Math.abs(ox)>=.06||Math.abs(oy)>=.06)setHint(Math.abs(ox)>=Math.abs(oy)?(ox>0?'Move your phone right':'Move your phone left'):(oy>0?'Move your phone down':'Move your phone up'),'y');
   else setHint(zr>1?'Zoom in a little':'Zoom out a little','y');
@@ -570,6 +572,10 @@ function drawCam(now){
   }
   // user drawing
   if(G.drawRect){const d=G.drawRect;vfx.setLineDash([6*D,5*D]);vfx.strokeStyle='#ffd60a';vfx.lineWidth=2.5*D;vfx.strokeRect(d.x*D,d.y*D,d.w*D,d.h*D);vfx.setLineDash([])}
+  // focus ring
+  if(LIVE.focus){const f=LIVE.focus,age=now-f.t0;if(age>1500)LIVE.focus=null;else{const fx=(f.sx-v.x)*k,fy=(f.sy-v.y)*k,sz=(age<220?lerp(86,60,age/220):60)*D,al=age<1100?1:1-(age-1100)/400;
+    vfx.save();vfx.globalAlpha=Math.max(0,al);vfx.strokeStyle='#ffd60a';vfx.lineWidth=2*D;vfx.shadowColor='rgba(0,0,0,.5)';vfx.shadowBlur=4*D;vfx.strokeRect(fx-sz/2,fy-sz/2,sz,sz);
+    vfx.beginPath();for(const[dx,dy]of[[0,-1],[0,1],[-1,0],[1,0]]){vfx.moveTo(fx+dx*sz/2,fy+dy*sz/2);vfx.lineTo(fx+dx*(sz/2-7*D),fy+dy*(sz/2-7*D))}vfx.stroke();vfx.restore()}}
   // shutter glow
   $('#shutter').classList.toggle('glow',G.mode==='guide'&&G.ready);
 }
@@ -964,14 +970,14 @@ $('#dShare').onclick=copyImg;$('#dCopy').onclick=copyImg;
 /* ---------- live camera ---------- */
 function hideGate(){$('#camGate').classList.add('hidden')}
 function gateMsg(t){$('#gateMsg').textContent=t}
-function stopLive(){if(LIVE.stream)LIVE.stream.getTracks().forEach(t=>t.stop());LIVE.stream=null;LIVE.on=false;LIVE.prevG=null;LIVE.info=null;LIVE.video.srcObject=null;pillKey=''}
+function stopLive(){LIVE.track=null;LIVE.af=false;LIVE.focus=null;$('#afBadge').classList.add('hidden');if(LIVE.stream)LIVE.stream.getTracks().forEach(t=>t.stop());LIVE.stream=null;LIVE.on=false;LIVE.prevG=null;LIVE.info=null;LIVE.video.srcObject=null;pillKey=''}
 async function startLive(facing){
   stopLive();
   const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}});
   const v=LIVE.video;v.srcObject=stream;await v.play();
   for(let i=0;i<50&&!v.videoWidth;i++)await new Promise(r=>setTimeout(r,60));
   if(!v.videoWidth)throw new Error('no video');
-  LIVE.stream=stream;LIVE.facing=facing;LIVE.on=true;
+  LIVE.stream=stream;LIVE.facing=facing;LIVE.on=true;setupFocus(stream);
   const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;scene={canvas:c,w:c.width,h:c.height,demo:false,live:true,regions:[]};
   cancelGuide(true);pumpLive();resetCam();layoutVF();hideGate();pillKey='';
 }
@@ -981,6 +987,17 @@ async function openLive(facing){
     $('#camGate').classList.remove('hidden');
     gateMsg(denied?"Camera access is blocked. Allow it in your browser settings.":"Couldn't open the camera.")}
 }
+function setupFocus(stream){
+  const tr=stream.getVideoTracks()[0];LIVE.track=tr;let caps={};try{caps=tr.getCapabilities?tr.getCapabilities():{}}catch(e){}LIVE.caps=caps;LIVE.af=false;
+  const adv={};if((caps.focusMode||[]).includes('continuous'))adv.focusMode='continuous';if((caps.exposureMode||[]).includes('continuous'))adv.exposureMode='continuous';
+  if(Object.keys(adv).length)tr.applyConstraints({advanced:[adv]}).then(()=>{LIVE.af=!!adv.focusMode;$('#afBadge').classList.toggle('hidden',!LIVE.af)}).catch(()=>{})}
+function focusScene(sx,sy){
+  LIVE.focus={sx,sy,t0:performance.now()};const tr=LIVE.track;if(!tr)return;const c=LIVE.caps||{};
+  let nx=clamp(sx/scene.w,0,1),ny=clamp(sy/scene.h,0,1);if(LIVE.facing==='user')nx=1-nx;
+  const adv={pointsOfInterest:[{x:nx,y:ny}]};if((c.focusMode||[]).includes('single-shot'))adv.focusMode='single-shot';if((c.exposureMode||[]).includes('single-shot'))adv.exposureMode='single-shot';
+  const back=()=>{clearTimeout(LIVE.afT);LIVE.afT=setTimeout(()=>{const a={};if((c.focusMode||[]).includes('continuous'))a.focusMode='continuous';if((c.exposureMode||[]).includes('continuous'))a.exposureMode='continuous';if(Object.keys(a).length)tr.applyConstraints({advanced:[a]}).catch(()=>{})},2500)};
+  tr.applyConstraints({advanced:[adv]}).then(back).catch(()=>{delete adv.pointsOfInterest;if(Object.keys(adv).length)tr.applyConstraints({advanced:[adv]}).then(back).catch(()=>{})})}
+function onTap(cx,cy){if(!LIVE.on)return;const r=vfc.getBoundingClientRect(),v=vp();focusScene(v.x+(cx-r.left)/r.width*v.w,v.y+(cy-r.top)/r.height*v.h)}
 function pumpLive(){
   const v=LIVE.video;if(v.readyState<2||!v.videoWidth)return;
   const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*k),h=Math.round(v.videoHeight*k),c=scene.canvas;
@@ -999,16 +1016,17 @@ function liveAnalyse(t){
     let a=Math.atan2(gy,gx)*180/Math.PI+90;while(a>90)a-=180;while(a<=-90)a+=180;
     if(Math.abs(a)<12){hw+=m;hs+=m*a}else if(Math.abs(a)>78){const d=a>0?a-90:a+90;vw+=m;vs+=m*d}}
   let tilt=null;if(Math.max(hw,vw)>.085*w*h)tilt=hw>=vw?hs/hw:vs/vw;if(tilt!==null&&LIVE.facing==='user')tilt=-tilt;
-  return{lum,tilt}}
+  let sh=0,sn=0;for(let y=Math.floor(h*.25);y<Math.floor(h*.75);y++)for(let x=Math.floor(w*.25);x<Math.floor(w*.75);x++){const i=y*w+x;sh+=Math.abs(4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w]);sn++}
+  return{lum,tilt,sharp:sh/Math.max(1,sn)}}
 function liveWarn(){if(!LIVE.on||!LIVE.info)return'';const i=LIVE.info;
   if(i.tilt!==null&&Math.abs(i.tilt)>2.5&&Math.abs(i.tilt)<12)return i.tilt>0?'Tilt your phone right to level':'Tilt your phone left to level';
-  if(i.lum<45)return'Dark here, find more light';if(i.lum>215)return'Very bright, lower the exposure';return''}
+  if(i.lum<45)return'Dark here, find more light';if(LIVE.sharpMax>5&&i.sharp<LIVE.sharpMax*.45)return'Soft focus, tap to focus';if(i.lum>215)return'Very bright, lower the exposure';return''}
 function liveTick(now){
   pumpLive();const cur=grayTiny();
   if(G.mode==='guide'&&G.target&&LIVE.prevG&&LIVE.prevG.w===cur.w&&LIVE.prevG.h===cur.h){
     const s=estShift(LIVE.prevG,cur);if(s.err<30&&(s.dx||s.dy)){const k=scene.w/cur.w,t=G.target;t.x=clamp(t.x+s.dx*k,-t.w*.4,scene.w-t.w*.6);t.y=clamp(t.y+s.dy*k,-t.h*.4,scene.h-t.h*.6)}}
   LIVE.prevG=cur;
-  if(now-LIVE.tA>400){LIVE.tA=now;LIVE.info=liveAnalyse(grayTiny(scene.canvas,160))}
+  if(now-LIVE.tA>400){LIVE.tA=now;LIVE.info=liveAnalyse(grayTiny(scene.canvas,160));LIVE.sharpMax=Math.max((LIVE.sharpMax||0)*.97,LIVE.info.sharp)}
   if(G.mode==='guide'&&G.target&&!G.autoZoomed&&now-LIVE.tR>600){LIVE.tR=now;const r=findShot(G.target);
     if(r&&iou(G.target,r)>.3){const t=G.target;['x','y','w'].forEach(k=>t[k]=lerp(t[k],r[k],.25));t.h=t.w/cam.ratio}}
 }
