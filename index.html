@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Frame Coach – composition camera prototype</title>
-<meta name="claude:search" content="A phone-style camera app prototype that coaches composition. Scan a scene, get a yellow target frame with live move/zoom guidance, shoot, then develop and edit the photo with film looks, adjustments, effects, frames and a library. Dark UI with yellow accents; similar to a camera coach or film-preset app.">
+<title>Pictify</title>
+<meta name="claude:search" content="Pictify is a phone camera app with live framing guidance, automatic photo enhancement and a film-style editor. Dark interface with yellow accents.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ffe45c%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23ffab00%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%20fill%3D%22%230b0b0c%22/%3E%3Cpath%20d%3D%22M21%2034v-8a5%205%200%20015-5h8M62%2021h8a5%205%200%20015%205v8M75%2062v8a5%205%200%2001-5%205h-8M34%2075h-8a5%205%200%2001-5-5v-8%22%20fill%3D%22none%22%20stroke%3D%22url%28%23g%29%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M39%2067V31%22%20stroke%3D%22%23fff%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2242%22%20r%3D%2212%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%228%22/%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2242%22%20r%3D%224%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M65%2052l2%204.6L71.6%2058.6%2067%2060.6%2065%2065.2%2063%2060.6%2058.4%2058.6%2063%2056.6z%22%20fill%3D%22url%28%23g%29%22/%3E%3C/svg%3E%0A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -131,14 +132,24 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .gc{text-align:center;max-width:300px;display:flex;flex-direction:column;gap:10px}
 .gc h3{margin:0;font-size:20px}.gc p{margin:0 0 6px;font-size:13px;line-height:1.45;color:#c9c9ce}
 .gc .btn{width:100%}.gc .lnk{color:var(--dim);font-size:13px;padding:8px}
+.tlogo{position:absolute;left:50%;top:15px;width:24px;height:24px;transform:translateX(-50%);pointer-events:none}
+.glogo{width:84px;height:84px;margin:0 auto;border-radius:20px;box-shadow:0 8px 30px #000a}
+.gc p:empty{display:none}
+.gc h3{font-size:24px;letter-spacing:.01em}
+#enhPill{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(30,30,32,.85);backdrop-filter:blur(8px);padding:9px 16px;border-radius:20px;font-size:14px;font-weight:500;display:flex;gap:8px;align-items:center;pointer-events:none}
+.tab{padding:8px 11px!important}
+.bigbtn{width:100%;height:44px;border-radius:12px;background:#2c2810;color:var(--y);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 6px}
+.bigbtn svg{width:18px;height:18px}
 </style>
 </head>
 <body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe45c"/><stop offset="1" stop-color="#ffab00"/></linearGradient><symbol id="logo" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#0b0b0c"/><path d="M21 34v-8a5 5 0 015-5h8M62 21h8a5 5 0 015 5v8M75 62v8a5 5 0 01-5 5h-8M34 75h-8a5 5 0 01-5-5v-8" fill="none" stroke="url(#pg)" stroke-width="5" stroke-linecap="round"/><path d="M39 67V31" stroke="#fff" stroke-width="8" stroke-linecap="round"/><circle cx="52" cy="42" r="12" fill="none" stroke="#fff" stroke-width="8"/><circle cx="52" cy="42" r="4" fill="url(#pg)"/><path d="M65 52l2 4.6L71.6 58.6 67 60.6 65 65.2 63 60.6 58.4 58.6 63 56.6z" fill="url(#pg)"/></symbol></defs></svg>
 <div id="app">
 
 <!-- ================= CAMERA ================= -->
 <section id="camera" class="view">
   <div class="top">
+    <svg class="tlogo"><use href="#logo"/></svg>
     <button class="tbtn asp" id="aspBtn"><svg class="ic" viewBox="0 0 24 24" style="width:16px;height:20px"><rect x="6" y="3" width="12" height="18" rx="2"/></svg><span class="t"><span id="aspTxt">3:4</span><small id="rawTxt">RAW</small></span><svg class="ic" viewBox="0 0 24 24" style="width:12px;height:12px;stroke:#aaa"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="r">
       <button class="tbtn" id="flashBtn" aria-label="Flash"></button>
@@ -150,7 +161,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
     <div class="menu rr hidden" id="moreMenu"></div>
   </div>
   <div id="vfWrap">
-    <div id="vf"><canvas id="vfc"></canvas><div id="readout" class="hidden"></div><div id="poseCard" class="hidden"><canvas width="140" height="160"></canvas><span id="poseName"></span></div><div id="devPill" class="hidden"><span class="spin"></span>Developing RAW</div><div id="flashO"></div><div id="camGate"><div class="gc"><h3>Use your camera</h3><p id="gateMsg">Point your phone at something and the coach will find the shot, tell you where to move, and warn you about tilt and bad light.</p><button class="btn y" id="gateStart">Open camera</button><button class="btn" id="gatePhoto">Take a photo with the phone camera</button><button class="lnk" id="gateDemo">Try the demo scene</button></div></div></div>
+    <div id="vf"><canvas id="vfc"></canvas><div id="readout" class="hidden"></div><div id="poseCard" class="hidden"><canvas width="140" height="160"></canvas><span id="poseName"></span></div><div id="devPill" class="hidden"><span class="spin"></span>Developing</div><div id="flashO"></div><div id="camGate"><div class="gc"><svg class="glogo"><use href="#logo"/></svg><h3>Pictify</h3><p id="gateMsg"></p><button class="btn y" id="gateStart">Open camera</button><button class="btn" id="gatePhoto">Take a photo</button><button class="lnk" id="gateDemo">Try the demo scene</button></div></div></div>
   </div>
   <div class="bottom">
     <div id="hint"></div>
@@ -170,7 +181,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 
 <!-- ================= EDITOR ================= -->
 <section id="editor" class="view hidden">
-  <div id="prev"><canvas id="edC"></canvas><span id="rawB" class="hidden">RAW</span></div>
+  <div id="prev"><canvas id="edC"></canvas><span id="rawB" class="hidden">RAW</span><div id="enhPill" class="hidden"><span class="spin"></span>Enhancing</div></div>
   <div class="tabs" id="tabs"></div>
   <div id="panel"></div>
   <div class="ebar">
@@ -328,7 +339,7 @@ function buildManMenu(){
 function expEV(){const M=cam.man;return clamp(M.ev+(M.on?Math.log2((SHUT[M.sh]/(1/125))*(M.iso/400)):0),-3,3)}
 function applyExposure(){const ev=expEV();vfc.style.filter=Math.abs(ev)<.01?'':`brightness(${Math.pow(2,ev).toFixed(3)})`;const r=$('#readout');r.classList.toggle('hidden',!cam.man.on);r.textContent=`${shutLabel(cam.man.sh)} · ISO ${cam.man.iso}`}
 function buildMoreMenu(){
-  const m=$('#moreMenu');m.innerHTML=`<h6>Camera</h6>${LIVE.can?`<button class="mi" id="liveSw">Live camera<span class="sw ${LIVE.on?'on':''}"></span></button>`:''}${LIVE.on?'<button class="mi" id="flipBtn">Flip camera</button>':''}<button class="mi" id="snapBtn">Take a photo (phone camera)</button><h6>Viewfinder</h6><button class="mi" id="gridSw">Grid<span class="sw ${cam.grid?'on':''}"></span></button><button class="mi" id="loadBtn"><svg class="ic" viewBox="0 0 24 24" style="width:18px"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>Use my own photo</button><button class="mi" id="demoBtn"><svg class="ic" viewBox="0 0 24 24" style="width:18px"><path d="M20 12a8 8 0 11-2.6-5.9M20 4v5h-5"/></svg>Reset demo scene</button><div class="mrow" style="color:var(--dim);line-height:1.4;max-width:210px">Demo scene: drag to move the phone. Live camera: move your real phone. Pinch or scroll to zoom.</div>`;
+  const m=$('#moreMenu');m.innerHTML=`<h6>Camera</h6>${LIVE.can?`<button class="mi" id="liveSw">Live camera<span class="sw ${LIVE.on?'on':''}"></span></button>`:''}${LIVE.on?'<button class="mi" id="flipBtn">Flip camera</button>':''}<button class="mi" id="snapBtn">Take a photo (phone camera)</button><h6>Viewfinder</h6><button class="mi" id="gridSw">Grid<span class="sw ${cam.grid?'on':''}"></span></button><button class="mi" id="loadBtn"><svg class="ic" viewBox="0 0 24 24" style="width:18px"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></svg>Use my own photo</button><button class="mi" id="demoBtn"><svg class="ic" viewBox="0 0 24 24" style="width:18px"><path d="M20 12a8 8 0 11-2.6-5.9M20 4v5h-5"/></svg>Reset demo scene</button>`;
   $('#gridSw').onclick=()=>{cam.grid=!cam.grid;buildMoreMenu()};
   $('#loadBtn').onclick=()=>{closeMenus();$('#file').click()};
   $('#snapBtn').onclick=()=>{closeMenus();$('#fileCam').click()};
@@ -592,7 +603,7 @@ function autoEnhance(c){
   if(p10<.12){P.shadows=.3;notes.push('lifted shadows')}
   if(p95>.93){P.highlights=-.3;notes.push('recovered highlights')}
   const tt=clamp((B_-R)/avg*.4,-.15,.15);if(Math.abs(tt)>.03){P.temperature=+tt.toFixed(2);notes.push('white balance')}
-  P.tint=+clamp((G_-(R+B_)/2)/avg*.5,-.1,.1).toFixed(2);P.saturation=sat<.15?.15:.06;
+  P.tint=+clamp((G_-(R+B_)/2)/avg*.5,-.1,.1).toFixed(2);P.saturation=sat<.15?.15:.06;P.denoise=.8;P.detail=.7;notes.push('enhanced detail');
   return{P,notes}}
 function capture(){
   const v=vp();let src=scene.canvas,sx=v.x,sy=v.y,sw=v.w,sh=v.h,flip=false;
@@ -620,7 +631,7 @@ $('#thumb').onclick=()=>openLibrary();
 /* =============================================================
    EDITOR
    ============================================================= */
-const P0={exposure:0,contrast:0,highlights:0,shadows:0,whites:0,blacks:0,fade:0,temperature:0,tint:0,saturation:0,shHue:210,shAmt:0,hiHue:40,hiAmt:0,grain:0,halation:0,glow:0,leak:0,scratches:0,dust:0,vignette:0};
+const P0={denoise:0,detail:0,exposure:0,contrast:0,highlights:0,shadows:0,whites:0,blacks:0,fade:0,temperature:0,tint:0,saturation:0,shHue:210,shAmt:0,hiHue:40,hiAmt:0,grain:0,halation:0,glow:0,leak:0,scratches:0,dust:0,vignette:0};
 const LOOKS=[
  {n:'Auto',p:{}},
  {n:'Clean',p:{contrast:.06,saturation:.06}},
@@ -636,6 +647,7 @@ const LOOKS=[
 const ADJ=[['exposure','Exposure',-2,2,.01],['contrast','Contrast',-1,1,.01],['highlights','Highlights',-1,1,.01],['shadows','Shadows',-1,1,.01],['whites','Whites',-1,1,.01],['blacks','Blacks',-1,1,.01],['fade','Fade',0,1,.01],['temperature','Temperature',-1,1,.01],['tint','Tint',-1,1,.01],['saturation','Saturation',-1,1,.01]];
 const GRADE=[['shHue','Shadow hue',0,360,1],['shAmt','Shadow amount',0,1,.01],['hiHue','Highlight hue',0,360,1],['hiAmt','Highlight amount',0,1,.01]];
 const FX=[['grain','Grain',0,1,.01],['halation','Halation',0,1,.01],['glow','Glow',0,1,.01],['leak','Light leaks',0,1,.01],['scratches','Scratches',0,1,.01],['dust','Dust',0,1,.01],['vignette','Vignette',0,1,.01]];
+const ENH=[['denoise','Denoise',0,1,.01],['detail','Detail',0,1,.01]];
 const FRAMES=['Plain','White','Paper','Black','Negative','Specs'];
 
 const E={st:null,P:{...P0},look:'Clean',lookDirty:false,frame:'Plain',stamp:false,tab:'Looks',hist:[],hi:-1,meta:null,id:null,compare:false,dirty:false,seed:3,noise:null,overlays:null};
@@ -652,16 +664,41 @@ function makeState(srcCanvas){
   const work=document.createElement('canvas');work.width=w;work.height=h;
   return{w,h,src,glow,out:new ImageData(w,h),work,wx:work.getContext('2d')}
 }
+
+/* ---------- enhance: noise-adaptive denoise + detail + clarity (on-device) ---------- */
+function boxBlur(src,w,h,r){const tmp=new Float32Array(w*h),dst=new Float32Array(w*h),n=2*r+1;
+  for(let y=0;y<h;y++){const o=y*w;let sum=0;for(let k=-r;k<=r;k++)sum+=src[o+clamp(k,0,w-1)];for(let x=0;x<w;x++){tmp[o+x]=sum/n;sum+=src[o+Math.min(w-1,x+r+1)]-src[o+Math.max(0,x-r)]}}
+  for(let x=0;x<w;x++){let sum=0;for(let k=-r;k<=r;k++)sum+=tmp[clamp(k,0,h-1)*w+x];for(let y=0;y<h;y++){dst[y*w+x]=sum/n;sum+=tmp[Math.min(h-1,y+r+1)*w+x]-tmp[Math.max(0,y-r)*w+x]}}
+  return dst}
+function enhanceImage(img){
+  const w=img.width,h=img.height,d=img.data,n=w*h,Y=new Float32Array(n),Cb=new Float32Array(n),Cr=new Float32Array(n);
+  for(let i=0;i<n;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2],y=.299*r+.587*g+.114*b;Y[i]=y;Cb[i]=(b-y)*.564;Cr[i]=(r-y)*.713}
+  let acc=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;acc+=Math.abs(Y[i-w-1]-2*Y[i-w]+Y[i-w+1]-2*Y[i-1]+4*Y[i]-2*Y[i+1]+Y[i+w-1]-2*Y[i+w]+Y[i+w+1])}
+  const sig=Math.sqrt(Math.PI/2)*acc/(6*(w-2)*(h-2)),rs=clamp(sig*2.6,5,42);
+  const sp=new Float32Array(25),rl=new Float32Array(256);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)sp[(dy+2)*5+dx+2]=Math.exp(-(dx*dx+dy*dy)/(2*1.7*1.7));
+  for(let k=0;k<256;k++)rl[k]=Math.exp(-(k*k)/(2*rs*rs));
+  const D=Float32Array.from(Y);
+  for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){const i=y*w+x,c=Y[i];let sum=0,ws=0,q=0;
+    for(let dy=-2;dy<=2;dy++){const o=i+dy*w;for(let dx=-2;dx<=2;dx++){const v=Y[o+dx],wt=sp[q++]*rl[Math.abs(v-c)|0];sum+=wt*v;ws+=wt}}D[i]=sum/ws}
+  const Bs=boxBlur(boxBlur(D,w,h,1),w,h,1),Bl=boxBlur(boxBlur(D,w,h,10),w,h,10),C1=boxBlur(boxBlur(Cb,w,h,2),w,h,2),C2=boxBlur(boxBlur(Cr,w,h,2),w,h,2);
+  const dn=new Uint8ClampedArray(n*4),sh=new Uint8ClampedArray(n*4),t0=rs*.5,t1=rs*1.5+8;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,gx=Math.abs(D[Math.min(n-1,i+1)]-D[Math.max(0,i-1)]),gy=Math.abs(D[Math.min(n-1,i+w)]-D[Math.max(0,i-w)]),g=gx+gy,m=clamp((g-t0)/t1,0,1),ed=Math.min(1,g/26);
+    const cb=lerp(Cb[i],C1[i],.85*(1-ed)),cr=lerp(Cr[i],C2[i],.85*(1-ed)),l=D[i]/255,mid=4*l*(1-l),ys=D[i]+1.15*(D[i]-Bs[i])*(.3+.7*m)+.5*(D[i]-Bl[i])*mid;
+    const o=i*4,yd=D[i],rd=yd+cr/.713,bd=yd+cb/.564,gd=(yd-.299*rd-.114*bd)/.587,rsh=ys+cr/.713,bsh=ys+cb/.564,gsh=(ys-.299*rsh-.114*bsh)/.587;
+    dn[o]=rd;dn[o+1]=gd;dn[o+2]=bd;dn[o+3]=255;sh[o]=rsh;sh[o+1]=gsh;sh[o+2]=bsh;sh[o+3]=255}
+  return{dn,sh,sigma:sig}}
 let NOISE=null;function noise(){if(NOISE)return NOISE;NOISE=new Uint8Array(512*512);const R=rng(99);for(let i=0;i<NOISE.length;i++)NOISE[i]=R()*255;return NOISE}
 function process(P,st){
-  const{w,h}=st,s=st.src.data,o=st.out.data,gl=st.glow,nz=noise();
+  const{w,h}=st,s=st.src.data,o=st.out.data,gl=st.glow,nz=noise(),dn=st.dn,shp=st.sh,kd=P.denoise||0,kt=P.detail||0,useE=!!dn&&(kd>0||kt>0);
   const ex=Math.pow(2,P.exposure),tr=1+.25*P.temperature,tb=1-.25*P.temperature,tg=1-.15*P.tint;
   const lo=-.1*P.blacks,rng_=(1-.2*P.whites)-lo,cf=1+.8*P.contrast,fd=P.fade,sat=Math.max(0,1+P.saturation);
   const sc=hue2rgb(P.shHue),hc=hue2rgb(P.hiHue),shA=P.shAmt*.5,hiA=P.hiAmt*.5,hal=P.halation,glw=P.glow,vig=P.vignette,grn=P.grain*.4,sh=P.shadows*.25,hi=P.highlights*.3;
   const cx=w/2,cy=h/2,maxd=Math.hypot(cx,cy);
   for(let y=0,i=0;y<h;y++){
     for(let x=0;x<w;x++,i+=4){
-      let r=(s[i]/255*ex*tr-lo)/rng_,g=(s[i+1]/255*ex*tg-lo)/rng_,b=(s[i+2]/255*ex*tb-lo)/rng_;
+      let r0=s[i],g0=s[i+1],b0=s[i+2];
+      if(useE){r0+=(dn[i]-r0)*kd;g0+=(dn[i+1]-g0)*kd;b0+=(dn[i+2]-b0)*kd;if(kt){r0+=(shp[i]-dn[i])*kt;g0+=(shp[i+1]-dn[i+1])*kt;b0+=(shp[i+2]-dn[i+2])*kt}}
+      let r=(r0/255*ex*tr-lo)/rng_,g=(g0/255*ex*tg-lo)/rng_,b=(b0/255*ex*tb-lo)/rng_;
       let l=.2126*r+.7152*g+.0722*b;l=l<0?0:l>1?1:l;
       const ad=sh*(1-l)*(1-l)*Math.min(1,l*4)+hi*l*l;r+=ad;g+=ad;b+=ad;
       r=(r-.5)*cf+.5;g=(g-.5)*cf+.5;b=(b-.5)*cf+.5;
@@ -734,10 +771,11 @@ $('#undoBtn').onclick=()=>{if(E.hi>0){E.hi--;restore(E.hist[E.hi]);histUI();buil
 $('#redoBtn').onclick=()=>{if(E.hi<E.hist.length-1){E.hi++;restore(E.hist[E.hi]);histUI();buildPanel();buildTabs();schedule()}};
 function isDirty(group){
   if(group==='Adjust')return[...ADJ,...GRADE].some(([k])=>E.P[k]!==(LOOKS.find(l=>l.n===E.look)?.p[k]??P0[k]))&&true;
+  if(group==='Enhance')return ENH.some(([k])=>E.P[k]>0);
   if(group==='Effects')return FX.some(([k])=>E.P[k]!==(LOOKS.find(l=>l.n===E.look)?.p[k]??P0[k]));
   if(group==='Frames')return E.frame!=='Plain'||E.stamp;return false}
 function buildTabs(){
-  $('#tabs').innerHTML=['Looks','Adjust','Effects','Frames'].map(t=>`<button class="tab ${E.tab===t?'on':''} ${t!=='Looks'&&isDirty(t)?'d':''}" data-t="${t}">${t}</button>`).join('');
+  $('#tabs').innerHTML=['Looks','Adjust','Enhance','Effects','Frames'].map(t=>`<button class="tab ${E.tab===t?'on':''} ${t!=='Looks'&&isDirty(t)?'d':''}" data-t="${t}">${t}</button>`).join('');
   $$('#tabs .tab').forEach(b=>b.onclick=()=>{E.tab=b.dataset.t;buildTabs();buildPanel()});
 }
 function sliderHTML(def){const[k,l,mn,mx,st]=def,v=E.P[k],base=LOOKS.find(x=>x.n===E.look)?.p[k]??P0[k];return`<div class="sl ${v!==base?'mod':''}" data-k="${k}"><label>${l}</label><span class="v">${fmt(k,v)}</span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${v}"></div>`}
@@ -754,10 +792,13 @@ function buildPanel(){
   if(E.tab==='Looks'){
     p.innerHTML=`<div class="looks">${LOOKS.map(l=>`<button class="lk ${E.look===l.n?'on':''}" data-n="${l.n}"><div class="im"><canvas width="74" height="96"></canvas>${E.look===l.n&&E.lookDirty?IC.sliders:''}</div>${l.n.toUpperCase()}</button>`).join('')}</div>`;
     p.querySelectorAll('.lk').forEach((b,i)=>{const c=b.querySelector('canvas');if(E.thumbs&&E.thumbs[i])c.getContext('2d').drawImage(E.thumbs[i],0,0);
-      b.onclick=()=>{E.look=LOOKS[i].n;E.P={...P0,...LOOKS[i].p};E.lookDirty=false;commit();buildPanel();buildTabs();schedule()}});
+      b.onclick=()=>{E.look=LOOKS[i].n;E.P={...P0,denoise:E.P.denoise,detail:E.P.detail,...LOOKS[i].p};E.lookDirty=false;commit();buildPanel();buildTabs();schedule()}});
     const on=p.querySelector('.lk.on');on&&on.scrollIntoView({inline:'center',block:'nearest'});
   }else if(E.tab==='Adjust'){
     p.innerHTML=ADJ.map(sliderHTML).join('')+'<div class="sec">Colour grading</div>'+GRADE.map(sliderHTML).join('');bindSliders(p);
+  }else if(E.tab==='Enhance'){
+    p.innerHTML=`<button class="bigbtn" id="autoEnh"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 3l1.7 5.1L17 10l-5.3 1.9L10 17l-1.7-5.1L3 10l5.3-1.9z"/><path d="M18 14l.9 2.6 2.6.9-2.6.9L18 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg>Enhance</button>`+ENH.map(sliderHTML).join('');bindSliders(p);
+    $('#autoEnh').onclick=()=>{E.P.denoise=.85;E.P.detail=.75;E.lookDirty=true;commit();buildPanel();buildTabs();schedule()};
   }else if(E.tab==='Effects'){
     p.innerHTML=FX.map(sliderHTML).join('')+`<button class="btn" id="reLeak" style="margin:10px 0;height:36px;font-size:13px;width:100%">Shuffle leaks & dust</button>`;bindSliders(p);
     $('#reLeak').onclick=()=>{E.seed++;E.overlays=makeOverlays(E.st.w,E.st.h);commit();schedule()};
@@ -783,6 +824,8 @@ function openEditor(srcCanvas,meta,entry){
   const ts=makeState(t);E.thumbs=LOOKS.map(l=>{process({...P0,...l.p},ts);ts.wx.putImageData(ts.out,0,0);const o=document.createElement('canvas');o.width=74;o.height=96;o.getContext('2d').drawImage(ts.work,0,0,74,96);return o});
   commit();$('#rawB').classList.toggle('hidden',!meta.raw);
   show('editor');buildTabs();buildPanel();renderEditor();
+  const stRef=E.st;$('#enhPill').classList.remove('hidden');
+  setTimeout(()=>{if(E.st!==stRef)return;const e=enhanceImage(stRef.src);stRef.dn=e.dn;stRef.sh=e.sh;$('#enhPill').classList.add('hidden');schedule()},60);
   $('#delBtn').textContent='Delete';
 }
 $('#delBtn').onclick=()=>{const b=$('#delBtn');if(b.textContent==='Delete'){b.textContent='Tap to confirm';setTimeout(()=>{if(b.textContent!=='Delete')b.textContent='Delete'},2500);return}
@@ -791,7 +834,7 @@ $('#delBtn').onclick=()=>{const b=$('#delBtn');if(b.textContent==='Delete'){b.te
 /* =============================================================
    LIBRARY
    ============================================================= */
-const KEY='framecoach.lib.v1';let LIB=[];
+const KEY='pictify.lib.v1';let LIB=[];
 try{LIB=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){LIB=[]}
 function persist(){const arr=LIB.slice();while(arr.length){try{localStorage.setItem(KEY,JSON.stringify(arr));return}catch(e){arr.pop()}}try{localStorage.removeItem(KEY)}catch(e){}}
 function removeEntry(id){LIB=LIB.filter(e=>e.id!==id);persist();updateThumb()}
@@ -844,7 +887,7 @@ async function openLive(facing){
   try{await startLive(facing)}
   catch(e){LIVE.on=false;const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
     $('#camGate').classList.remove('hidden');
-    gateMsg(denied?"The camera was blocked. Allow it in your browser's site settings, or this page is embedded where cameras are disabled. You can still take a photo with the phone's own camera.":"Couldn't open a camera here. You can take a photo with the phone's own camera instead.")}
+    gateMsg(denied?"Camera access is blocked. Allow it in your browser settings.":"Couldn't open the camera.")}
 }
 function pumpLive(){
   const v=LIVE.video;if(v.readyState<2||!v.videoWidth)return;
@@ -880,13 +923,13 @@ function liveTick(now){
 LIVE.video=$('#liveVid');
 {const pp=document.permissionsPolicy||document.featurePolicy;const blocked=pp&&pp.allowsFeature&&!pp.allowsFeature('camera');
  LIVE.can=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&!blocked;
- if(!LIVE.can){$('#gateStart').classList.add('hidden');gateMsg("A live camera can't open in this view (it's blocked when a page is embedded). Take a photo with your phone's own camera and the coach will find the best shot in it, or open the standalone version for the live viewfinder.")}}
+ if(!LIVE.can){$('#gateStart').classList.add('hidden');gateMsg("The live camera isn't available in this view.")}}
 $('#gateStart').onclick=()=>openLive('environment');
 $('#gatePhoto').onclick=()=>$('#fileCam').click();
 $('#gateDemo').onclick=hideGate;
 $('#fileCam').onchange=$('#file').onchange;
 scene=buildDemoScene();resetCam();layoutVF();applyExposure();
-if(LIVE.can){gateMsg('Opening camera…');openLive('environment')}
+if(LIVE.can){gateMsg('');openLive('environment')}
 $('#scanBtn').innerHTML=IC.spark;buildPills();updateThumb();
 requestAnimationFrame(frame);
 window.__fc={cam,G,get scene(){return scene},findShot,vp};
